@@ -157,7 +157,7 @@ class GridWorldAnimator:
         
         Args:
             interval: Time between frames in milliseconds
-            save_path: If provided, save animation as gif to this path
+            save_path: If provided, save animation to this path (supports .gif, .mp4, .avi)
         """
         # Create animation
         anim = animation.FuncAnimation(
@@ -171,8 +171,43 @@ class GridWorldAnimator:
         
         if save_path:
             print(f"Saving animation to {save_path}...")
-            anim.save(save_path, writer='pillow', fps=1000//interval)
-            print("Animation saved!")
+            
+            # Calculate FPS with safety check
+            fps = max(1, 1000 // max(interval, 100))  # Ensure minimum FPS of 1 and minimum interval of 100ms
+            
+            # Determine writer based on file extension
+            if save_path.lower().endswith('.mp4'):
+                writer = 'ffmpeg'
+                print(f"Using FFmpeg writer for MP4 at {fps} FPS...")
+            elif save_path.lower().endswith('.avi'):
+                writer = 'ffmpeg'
+                print(f"Using FFmpeg writer for AVI at {fps} FPS...")
+            else:  # Default to GIF
+                writer = 'pillow'
+                print(f"Using Pillow writer for GIF at {fps} FPS...")
+            
+            try:
+                if writer == 'ffmpeg':
+                    anim.save(save_path, writer=writer, fps=fps, 
+                             extra_args=['-vcodec', 'libx264'])
+                else:
+                    # For GIF, use duration instead of fps to avoid the division by zero
+                    duration = max(100, interval)  # Minimum duration of 100ms per frame
+                    anim.save(save_path, writer=writer, fps=fps)
+                print("Animation saved successfully!")
+            except Exception as e:
+                print(f"Error saving animation: {e}")
+                if "ffmpeg" in str(e).lower():
+                    print("Note: For MP4 support, you need FFmpeg installed.")
+                    print("Install with: conda install ffmpeg  or  brew install ffmpeg")
+                else:
+                    print("Falling back to basic save without custom parameters...")
+                    try:
+                        # Simple fallback save
+                        anim.save(save_path, writer='pillow')
+                        print("Animation saved with fallback method!")
+                    except Exception as e2:
+                        print(f"Fallback save also failed: {e2}")
         
         return anim
     
